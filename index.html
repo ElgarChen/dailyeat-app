@@ -4,6 +4,8 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>吃什麼？（防重複版）</title>
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#2563eb">
   <style>
     :root{
       --bg:#f9fafb; --card:#ffffff; --text:#111827; --muted:#6b7280; --primary:#2563eb; --border:#e5e7eb; --danger:#b91c1c; --warn:#92400e;
@@ -36,7 +38,7 @@
 </head>
 <body>
   <div class="container">
-    <h1>吃什麼？<span class="sub">（五天內不重複）</span></h1>
+    <h1>今天該吃什麼？🤔<span class="sub">（五天內不重複）</span></h1>
     <div id="clock" class="clock">--</div>
 
     <div id="status" class="status"></div>
@@ -64,26 +66,27 @@
   </div>
 
   <script>
-    // === 可自行編輯：你的選項清單（id 不要重複；label 會顯示在畫面） ===
     const OPTIONS = [
-      { id: "beef-noodle", label: "牛肉麵" },
-      { id: "bento", label: "便當" },
-      { id: "sushi", label: "壽司" },
-      { id: "ramen", label: "拉麵" },
-      { id: "fried-rice", label: "炒飯" },
-      { id: "hotpot", label: "火鍋" },
-      { id: "korean", label: "韓式料理" },
-      { id: "thai", label: "泰式料理" },
-      { id: "salad", label: "沙拉" },
-      { id: "sandwich", label: "三明治" },
-      { id: "dumpling", label: "水餃/鍋貼" },
-      { id: "curry", label: "咖哩" }
+      { id: "beef-noodle", label: "牛肉麵🐮" },
+      { id: "trans-fat", label: "反式脂肪🍗" },
+      { id: "chicken", label: "雞🐔" },
+      { id: "chicken-rice", label: "雞肉飯🍚" },
+      { id: "fish", label: "魚🐟" },
+      { id: "ramen", label: "拉麵🍜" },
+      { id: "teppanyaki", label: "鐵板燒🍖" },
+      { id: "hotpot", label: "鍋🍲" },
+      { id: "breakfast", label: "早餐🥪" },
+      { id: "luxury", label: "奢侈的💸" },
+      { id: "pasta", label: "義大利麵🍝" },
+      { id: "mcdonald", label: "牡丹樓🍔" },
+      { id: "convenience-store", label: "便利商店🏪" },
+      { id: "meat", label: "肉🥩" },
+      { id: "try-something-new", label: "嘗試新店家⁉️" }
     ];
 
-    // === 常數與儲存（具防呆） ===
-    const STORAGE_KEY = 'eatpicker.v1'; // 日後若要調整 schema，改尾碼即可避免舊資料污染
+    const STORAGE_KEY = 'eatpicker.v1';
     const DAY_MS = 24 * 60 * 60 * 1000;
-    const COOLDOWN_DAYS = 5; // 五天內不重複
+    const COOLDOWN_DAYS = 5;
 
     const els = {
       clock: document.getElementById('clock'),
@@ -99,7 +102,6 @@
       allOptions: document.getElementById('allOptions')
     };
 
-    // 安全載入/保存狀態
     function safeParse(json){ try { return JSON.parse(json); } catch { return null; } }
     function loadState(){
       try{
@@ -118,7 +120,6 @@
 
     let state = loadState();
 
-    // 清理不合法或過期資料（例如 id 已不在 OPTIONS 內 / 日期壞掉）
     function cleanState(){
       const idSet = new Set(OPTIONS.map(o=>o.id));
       let mutated = false;
@@ -129,12 +130,10 @@
     }
     cleanState();
 
-    // 日期時間（每秒更新）
     const dtf = new Intl.DateTimeFormat('zh-TW', { dateStyle: 'full', timeStyle: 'medium' });
     function tickClock(){ els.clock.textContent = dtf.format(new Date()); }
     tickClock(); setInterval(tickClock, 1000);
 
-    // 工具：判斷是否可抽、還剩幾天
     function isEligible(id, nowMs){
       const last = state.used[id];
       if(!last) return true;
@@ -148,21 +147,18 @@
       return remain > 0 ? Math.ceil(remain / DAY_MS) : 0;
     }
 
-    // 畫面刷新（統一更新計算）
     function refreshUI(){
       const now = Date.now();
       const eligible = OPTIONS.filter(o=>isEligible(o.id, now));
       els.eligibleCount.textContent = eligible.length.toString();
       els.totalCount.textContent = OPTIONS.length.toString();
 
-      // 近五天內已用（依最近->最久排序）
       const recent = OPTIONS
         .map(o=>({ id:o.id, label:o.label, last: state.used[o.id] ? new Date(state.used[o.id]).getTime() : 0 }))
         .filter(x=> x.last && now - x.last < COOLDOWN_DAYS * DAY_MS)
         .sort((a,b)=> b.last - a.last);
       els.recentList.textContent = recent.length ? recent.map(x=> OPTIONS.find(o=>o.id===x.id).label).join('、') : '（尚無）';
 
-      // 列出所有選項與剩餘天數
       els.allOptions.innerHTML = '';
       for(const o of OPTIONS){
         const li = document.createElement('li');
@@ -177,7 +173,6 @@
       }
     }
 
-    // 狀態提示
     let statusTimer = 0;
     function showStatus(msg, type){
       els.status.textContent = msg;
@@ -188,8 +183,7 @@
       }, 3500);
     }
 
-    // 抽選邏輯（先預覽，按確認才寫入，避免誤觸連點）
-    let pendingPick = null; // { id, timeMs }
+    let pendingPick = null;
 
     function labelById(id){ const x = OPTIONS.find(o=>o.id===id); return x ? x.label : id; }
 
@@ -210,7 +204,6 @@
 
     function confirmPick(){
       if(!pendingPick) return;
-      // 寫入最後使用時間（ISO），並防止雙擊
       els.confirmBtn.disabled = true;
       const { id, timeMs } = pendingPick;
       state.used[id] = new Date(timeMs).toISOString();
@@ -237,27 +230,31 @@
       refreshUI();
     }
 
-    // 多分頁同步（同一瀏覽器不同分頁也會跟著更新）
     window.addEventListener('storage', (e)=>{
       if(e.key === STORAGE_KEY){ state = loadState(); refreshUI(); }
     });
 
-    // 綁定事件
     els.drawBtn.addEventListener('click', pickOnce);
     els.confirmBtn.addEventListener('click', confirmPick);
     els.redrawBtn.addEventListener('click', redraw);
     els.resetBtn.addEventListener('click', resetAll);
 
-    // 初始渲染
     refreshUI();
 
-    // ---（可選）輕量自我檢查：僅於開發者工具觀察，不影響使用 ---
     (function devSelfCheck(){
       try{
         console.assert(new Set(OPTIONS.map(o=>o.id)).size === OPTIONS.length, 'id 不可重複');
         console.assert(OPTIONS.length > 0, 'OPTIONS 不可為空');
       }catch{}
     })();
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js').catch(() => {
+          /* 忽略：可能在本機 file:// 環境或瀏覽器不支援 */
+        });
+      });
+    }
   </script>
 </body>
 </html>
